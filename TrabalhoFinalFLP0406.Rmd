@@ -1,0 +1,490 @@
+---
+title: "Trabalho Final FLP0406"
+subtitle: "Inferência Básica com Dados Reais de Ciência Política (Graduação)"
+author: |
+      Pedro Sombra de Souza \
+      13636719
+date: "2026-07-20"
+lang: pt-BR
+output: pdf_document
+---
+
+# **Instruções iniciais**
+
+A princípio, comecei por instalar e carregar os pacotes mínimos sugeridos:
+
+```{r install, eval=FALSE}
+
+install.packages("readxl")
+install.packages("dplyr")
+install.packages("ggplot2")
+
+```
+
+```{r library, results='hide', message=FALSE, warning=FALSE}
+
+library(readxl)
+library(dplyr)
+library(ggplot2)
+
+```
+
+A cada nova função utilizada, recorri à sua documentação oficial.
+
+```{r help_read_xlsx, eval=FALSE}
+
+?read_xlsx() # Read xls and xlsx files
+
+```
+
+Aqui, criei um repositório no meu GitHub, disponível em <https://github.com/sombrapedro/trabalho-final-flp0406>. Os dados foram disponibilizados originalmente no repositório público do artigo, disponível em <https://github.com/nayalbrecht/burocraciaBR> e com acesso em 15 de julho de 2026. O download foi realizado automaticamente pelo link a seguir: <https://raw.githubusercontent.com/nayalbrecht/burocraciaBR/main/BASE_cargos2.xlsx>. Dentro do meu repositório, criei a pasta `dados/` e adicionei nela uma cópia de `BASE_cargos2.xlsx`.
+
+Em seguida, importei a base de dados a partir da aba `BASE_cargos`, no arquivo `BASE_cargos2.xlsx`. Usei a função `read_xlsx()`, mas também poderia ter usado `read_excel()`. Por convenção, nomeei a base de dados como `BASE_cargos`.
+
+```{r read_xlsx, results='hide', message=FALSE, warning=FALSE}
+
+BASE_cargos <- read_xlsx("dados/BASE_cargos2.xlsx", sheet = "BASE_cargos", na = "NA")
+
+```
+
+Adicionei o argumento `na = "NA"` para transformar a string "NA" em valor ausente. Isso resolve parcialmente o tópico 5 da questão 2, e foi incorporado ao código quando fui checar o número de valores ausentes nas cinco variáveis relevantes.
+
+# **Perguntas obrigatórias**
+
+## **1. Artigo, pergunta e unidade de análise**
+
+### 1.1. Qual é a pergunta geral do artigo?
+
+De acordo com Albrecht e Ribeiro (2025, p. 2), a pergunta geral do artigo consiste em analisar "em que medida os perfis dos/as nomeados/as variaram em órgãos responsáveis por políticas regulatórias".
+
+### 1.2. Qual é a unidade de análise da base?
+
+A unidade de análise é a nomeação a cargos públicos no Brasil.
+
+### 1.3. O que significa uma linha da base?
+
+Cada linha da base de dados corresponde a um ato de nomeação a um cargo público.
+
+### 1.4. Por que a mesma pessoa pode aparecer mais de uma vez?
+
+Porque a unidade de análise é justamente o ato de nomeação, e não a pessoa nomeada. Por isso, uma mesma pessoa pode aparecer mais de uma vez na base de dados.
+
+### 1.5. Quais são as duas pastas comparadas no artigo?
+
+As duas pastas são o Ministério da Agricultura (MAPA) e o Ministério da Cultura (MinC/SECULT).
+
+## **2. Leitura e validação dos dados**
+
+### 2.1. Número de linhas e colunas.
+
+Aqui, usei as funções `nrow()` e `ncol()`, mas também poderia ter usado `dim()` ou `glimpse()`.
+
+```{r help_nrow/col, eval=FALSE}
+
+?nrow() ?ncol() # The Number of Rows/Columns of an Array
+
+```
+
+```{r nrow/col}
+
+nrow(BASE_cargos)
+ncol(BASE_cargos)
+
+```
+
+### 2.2. Nomes das variáveis.
+
+Aqui, usei a função `names()`, mas também poderia ter usado `head()`.
+
+```{r help_names, eval=FALSE}
+
+?names() # The Names of an Object
+
+```
+
+```{r names}
+
+names(BASE_cargos)
+
+```
+
+### 2.3. Número de observações por `orgao_sup`.
+
+Aqui, usei a função `table()`.
+
+```{r help_table, eval=FALSE}
+
+?table() # Cross Tabulation and Table Creation
+
+```
+
+```{r table}
+
+table(BASE_cargos$orgao_sup)
+
+```
+
+**2.4. Número de valores ausentes em pelo menos cinco variáveis relevantes.**
+
+Aqui, usei as funções `sum()` e `is.na()`.
+
+```{r help_sum/is.na, eval=FALSE}
+
+?sum() # Sum of Vector Elements
+?is.na() # ‘Not Available’ / Missing Values
+
+```
+
+```{r sum}
+
+sum(is.na(BASE_cargos$exp_adm))
+sum(is.na(BASE_cargos$exp_car))
+sum(is.na(BASE_cargos$nivel))
+sum(is.na(BASE_cargos$instr))
+sum(is.na(BASE_cargos$indicacao))
+
+```
+
+### 2.5. Uma checagem dos valores observados em `exp_adm`, `exp_car`, `nivel`, `instr` e `indicacao`.
+
+Nos casos com valores inesperados, usei a função `mutate()`. Também usei `ifelse()`, mas poderia ter usado `case_when()`. E usei as funções `as.character()` e `as.numeric()` no pipeline de limpeza para converter as colunas em texto e depois em número de novo.
+
+```{r help_mutate/ifelse/as, eval=FALSE}
+
+?mutate() # Create, modify, and delete columns
+?ifelse() # Conditional Element Selection
+?as() # Force an Object to Belong to a Class
+
+```
+
+### 2.5.1. `exp_adm`
+
+```{r table-exp_adm}
+
+table(BASE_cargos$exp_adm)
+
+```
+
+Há um erro aqui. De 1038 ocorrências totais, as variáveis binárias "0" e "1" ocorreram 1023 vezes, enquanto 4 foram valores inesperados. As 11 ocorrências restantes foram as strings "NA" transformadas em valores ausentes lá no começo. Para tratar esse caso, basta transformar "`1" e "3" em valores ausentes.
+
+```{r mutate-exp_adm}
+
+BASE_cargos <- BASE_cargos %>%
+    mutate(exp_adm = as.character(exp_adm),
+           exp_adm = ifelse(exp_adm == "`1", "1", exp_adm),
+           exp_adm = ifelse(exp_adm == "3", NA_real_, exp_adm),
+           exp_adm = as.numeric(exp_adm))
+
+```
+
+### 2.5.2. `exp_car`
+
+```{r table-exp_car}
+
+table(BASE_cargos$exp_car)
+
+```
+
+Há um erro aqui. O artigo e o codebook da base de dados seguem escalas diferentes para a variável `exp_car`. No primeiro, os níveis 5 e 6 são iguais a "5". No segundo, os níveis 5 e 6 são iguais a "3". Para tratar esse caso, já que estamos usando a base de dados do artigo e não o artigo em si, basta transformar o "5" em "3".
+
+```{r mutate-exp_car}
+
+BASE_cargos <- BASE_cargos %>%
+    mutate(exp_car = as.character(exp_car),
+           exp_car = ifelse(exp_car == "5", "3", exp_car),
+           exp_car = as.numeric(exp_car))
+
+```
+
+### 2.5.3. `nivel`
+
+```{r table-nivel}
+
+table(BASE_cargos$nivel)
+
+```
+
+Não há erros aqui.
+
+### 2.5.4. `instr`
+
+```{r table-instr}
+
+table(BASE_cargos$instr)
+
+```
+
+Não há erros aqui.
+
+### 2.5.5. `indicacao`
+
+```{r table-indicacao}
+
+table(BASE_cargos$indicacao)
+
+```
+
+Não há erros aqui.
+
+## **3. Tabela descritiva: experiência administrativa**
+
+Utilizei a própria variável binária `exp_adm` para indicar experiência administrativa, pois o codebook identifica ela como "experiência em órgãos da administração pública". Depois de ter checado os valores observados em `exp_adm` lá na questão 2, a variável ficou devidamente dicotômica (1=SIM; 0=NÃO). Não utilizei a variável ordinal `exp_car` porque ela mede o nível hierárquico de cargos comissionados, e não a experiência prévia em órgãos públicos. Assim, criei uma vigésima sétima variável de `BASE_cargos` apenas renomeando `exp_adm` como `exp_adm_bin`.
+
+```{r mutate-exp_adm_bin}
+
+BASE_cargos <- BASE_cargos %>%
+    mutate(exp_adm_bin = exp_adm)
+
+```
+
+**3.1. Número de observações válidas por pasta.**
+
+**3.2. Número de pessoas/nomeações com experiência administrativa.**
+
+**3.3. Proporção com experiência administrativa.**
+
+Para os tópicos 1, 2 e 3, usei as funções `filter()`, `group_by()` e `summarise()`.
+
+```{r help_filter/group_by/summarise, eval=FALSE}
+
+?filter() # Linear Filtering on a Time Series
+?group_by() # Group by one or more variables
+?summarise() # Summarise each group down to one row
+
+```
+
+Aqui, filtrei a base de dados para `orgao_sup` igual a `mapa` ou `minc`, excluindo a pasta `mcti`. No mesmo código, aproveitei para calcular o número de observações válidas por pasta (`obs_validas`), o número de pessoas/nomeações com experiência administrativa (`com_exp_adm`) e a proporção com experiência administrativa (`proporcao`), conforme pedido nos tópicos 1, 2 e 3.
+
+```{r tabela_exp_adm}
+
+tabela_exp_adm <- BASE_cargos %>%
+  filter(orgao_sup %in% c("mapa", "minc")) %>%
+  group_by(orgao_sup) %>%
+  summarise(
+    obs_validas = sum(!is.na(exp_adm_bin)),
+    com_exp_adm = sum(exp_adm_bin == 1, na.rm = TRUE),
+    proporcao   = com_exp_adm / obs_validas
+  )
+
+```
+
+**3.4. Intervalo de confiança de 95% para essa proporção.**
+
+Para o tópico 4, usei a função `prop.test()`.
+
+```{r help-prop.test, eval=FALSE}
+
+?prop.test() # Test of Equal or Given Proportions
+
+```
+
+Aqui, calculei o intervalo de confiança de 95%, conforme pedido no tópico 4. Por mais que essa porcentagem já seja o valor padrão da função prop.test(), optei por adicionar o argumento `conf.level = 0.95`. Além disso, em vez de indicar o valor mínimo e máximo dos intervalos de confiança entre colchetes, optei por indicá-los na tabela em colunas separadas, como limite inferior (`lim_inf`) e limite superior (`lim_sup`).
+
+```{r prop.test}
+
+mapa_q3 <- tabela_exp_adm %>% filter(orgao_sup == "mapa")
+prop_mapa_q3 <- prop.test(mapa_q3$com_exp_adm, mapa_q3$obs_validas, conf.level = 0.95)
+  
+dados_minc_q3 <- tabela_exp_adm %>% filter(orgao_sup == "minc")
+prop_minc_q3 <- prop.test(dados_minc_q3$com_exp_adm, dados_minc_q3$obs_validas, 
+                          conf.level = 0.95)
+
+tabela_exp_adm$lim_inf <- c(prop_mapa_q3$conf.int[1], prop_minc_q3$conf.int[1])
+tabela_exp_adm$lim_sup <- c(prop_mapa_q3$conf.int[2], prop_minc_q3$conf.int[2])
+  
+```
+
+**3.5. Margem de erro associada ao intervalo de confiança.**
+
+Aqui, calculei a margem de erro. Em vez de usar a fórmula direta, calculei a metade da diferença entre os limites superior e inferior do intervalo de confiança, ou seja, metade da sua amplitude. Também usei a função `kable()` para apresentar a tabela `tabela_exp_adm` com título, numeração e legenda.
+
+```{r help_kable, eval=FALSE}
+
+?kable() # Create tables in LaTeX, HTML, Markdown and reStructuredText
+
+```
+
+```{r margem_erro}
+
+tabela_exp_adm$margem_erro <- (tabela_exp_adm$lim_sup - tabela_exp_adm$lim_inf) / 2
+
+knitr::kable(tabela_exp_adm, digits = 3,
+             caption = "Proporção de nomeações de pessoas com experiência administrativa
+             prévia no MAPA e no MinC")
+
+```
+
+*Interpretação em linguagem substantiva*
+
+A tabela apresentada acima (`tabela_exp_adm`) indica a proporção de nomeações de pessoas com experiência prévia em órgãos da administração pública nas duas pastas comparadas (`mapa` e `minc`). No MAPA, 92,0% – ou 482 – das 524 nomeações válidas são de pessoas com experiência administrativa prévia, com intervalo de confiança de 95% entre 89,2% e 94,1%, e margem de erro de aproximadamente 2,4 pontos percentuais. Já no MinC, essa proporção é de 88,1% – ou seja, 312 das 354 nomeações válidas –, com intervalo de confiança de 95% entre 84,2% e 91,2%, e margem de erro de aproximadamente 3,5 pontos percentuais. O intervalo de confiança significa que, repetindo a estimação com amostras semelhantes, o valor real da proporção estaria contido em cerca de 95% dos intervalos construídos, enquanto a margem de erro significa o quão precisa é a estimativa, de modo que, quanto maior o tamanho da amostra, menor a margem de erro, e maior a precisão.
+
+## **4. Primeiro teste de hipótese bivariado**
+
+### 4.1. Hipótese nula.
+H0: a proporção de nomeações de pessoas com experiência administrativa é igual em MAPA e MinC.
+
+$p_{mapa} = p_{minc}$
+
+### 4.2. Hipótese alternativa.
+H1: as proporções de nomeações de pessoas com experiência administrativa são diferentes em MAPA e MinC.
+
+$p_{mapa} \neq p_{minc}$
+
+### 4.3. Teste usado no R.
+Usei a aproximação normal para teste de diferença entre proporções, conforme pedido no enunciado, por meio da função `prop.test()`.
+
+```{r prop.test-2}
+
+prop.test(x = c(482, 312), n = c(524, 354))
+
+```
+
+### 4.4. P-valor.
+$p-value = 0.07424$
+
+### 4.5. Decisão usando nível de significância de 5%.
+Dado que p-valor (0,074) > $\alpha$ (0,05), H0 não é rejeitada.
+
+### 4.6. Interpretação substantiva.
+
+Neste caso, o p-valor quer dizer que a diferença nas proporções de nomeações de pessoas com experiência administrativa prévia não é estatiticamente significativa, ou seja, que não há evidência suficiente para afirmar que a diferença observada na amostra reflete uma diferença real na população.
+
+## **5. Segundo teste de hipótese bivariado**
+
+Para resolver os tópicos desta questão, criei a variável `alto_nivel`, a vigésima oitava de `BASE_cargos`, conforme pedido no enunciado. Como a checagem realizada na questão 2 mostrou que a variável numérica `nivel` não apresentava valores inesperados, não precisei usar nem `as.character()` nem `as.numeric()`.
+
+```{r mutate-alto_nivel}
+
+BASE_cargos <- BASE_cargos %>%
+    mutate(alto_nivel = ifelse(nivel == 4, 0,
+                        ifelse(nivel %in% c(5, 6), 1, NA)))
+
+```
+
+### 5.1. Uma tabela com as proporções por pasta
+
+Aqui, para apresentar a tabela de proporções, mantive o filtro de `BASE_cargos` para `orgao_sup` igual a `mapa` ou `minc`. Novamente, usei a função `kable()`, agora para a tabela `tabela_alto_nivel`.
+
+```{r tabela_alto_nivel}
+
+tabela_alto_nivel <- BASE_cargos %>%
+  filter(orgao_sup %in% c("mapa", "minc")) %>%
+  group_by(orgao_sup) %>%
+  summarise(
+    obs_validas = sum(!is.na(alto_nivel)),
+    com_alto_nivel = sum(alto_nivel == 1, na.rm = TRUE),
+    proporcao = com_alto_nivel / obs_validas
+  )
+
+knitr::kable(tabela_alto_nivel, digits = 3,
+             caption = "Proporção de nomeações de pessoas para cargos de alto nível
+             no MAPA e no MinC")
+
+```
+
+### 5.2. Um intervalo de confiança de 95% para cada proporção.
+
+Aqui, calculei o intervalo de confiança de 95% para as proporções do MAPA e do MinC.
+
+```{r prop.test-3}
+
+mapa_q5 <- tabela_alto_nivel %>% filter(orgao_sup == "mapa")
+prop.test(mapa_q5$com_alto_nivel, mapa_q5$obs_validas, conf.level = 0.95)
+
+minc_q5 <- tabela_alto_nivel %>% filter(orgao_sup == "minc")
+prop.test(minc_q5$com_alto_nivel, minc_q5$obs_validas, conf.level = 0.95)
+
+```
+
+### 5.3. Um teste de hipótese para a diferença entre as proporções.
+
+Abaixo, formulei as hipóteses nula e alternativa para a diferença entre as proporções de nomeações de pessoas para cargos de alto nível.
+
+H0: a proporção de nomeações de pessoas para cargos de alto nível é igual em MAPA e MinC.
+
+$p_{mapa} = p_{minc}$
+
+H1: as proporções de nomeações de pessoas para cargos de alto nível são diferentes em MAPA e MinC.
+
+$p_{mapa} \neq p_{minc}$
+
+### 5.4. O p-valor e sua interpretação.
+
+Aqui, fiz o teste de diferença entre proporções com `prop.test()` e obtive o p-valor.
+
+```{r prop.test-4}
+
+prop.test(x = c(187, 155), n = c(525, 365))
+
+```
+
+$p-value = 0.04601$
+
+Dado que p-valor (0,046) < $\alpha$ (0,05), H0 é rejeitada. Portanto, há evidência estatística de que as proporções de nomeações de pessoas para cargos de alto nível diferem entre MAPA e MinC, ou seja, essa diferença é estatisticamente significativa. O p-valor de 0,046 significa que, se as proporções fossem realmente iguais entre as pastas, a chance de encontrar uma diferença tão grande quanto a observada na amostra seria de apenas 4,6%.
+
+
+### 5.5. Uma conclusão substantiva: a diferença parece grande, pequena ou irrelevante do ponto de vista substantivo?
+
+A proporção em MAPA é de 35,62%, enquanto a de MinC é de 42,47%, de modo que $p_{mapa} \neq p_{minc}$. Do ponto de vista substantivo, essa diferença de 6,85 pontos percentuais entre as pastas não parece grande, mas ela é estatisticamente signficativa.
+
+## **6. Significância estatística e nível de significância**
+Para responder esta questão, escolhi o segundo teste de hipótese bivariado, referente às proporções de nomeações de pessoas para cargos de alto nível, com `p-valor` de 0,046.
+
+### 6.1. A conclusão mudaria se o nível de significância fosse 10%?
+Se $\alpha$ = 0,10, a conclusão não mudaria: dado que `p-valor` (0,046) < $\alpha$ (0,10), H0 continuaria rejeitada.
+
+### 6.2. A conclusão mudaria se o nível de significância fosse 1%?
+Se $\alpha$ = 0,01, a conclusão mudaria: dado que `p-valor` (0,046) > $\alpha$ (0,01), H0 não seria rejeitada.
+
+### 6.3. O que esse exercício mostra sobre a diferença entre p-valor e significância substantiva?
+
+O presente exercício mostra justamente que o p-valor pode ou não indicar significância substantiva: nem todo resultado estatisticamente significativo é substantivamente relevante, assim como nem toda diferença substantivamente relevante é estatisticamente significativa. A significância estatística depende do nível de significância adotado, enquanto a significância substantiva não depende do valor de $\alpha$.
+
+## **7. O que aconteceria se a amostra fosse maior?**
+Para responder esta questão, escolhi a proporção de nomeações para cargos de alto nível no MinC, estimada no segundo teste de hipótese bivariado, da questão 5, com $p_{minc}$ = 0.4246575 e $n$ = 365.
+
+Supondo que a mesma proporção observada se mantivesse ($p_{minc}$ = 0.4246575) e que o número de observações fosse o dobro ($n$ = 730)...
+
+### 7.1. O que tenderia a acontecer com o erro-padrão?
+O erro-padrão tenderia a diminuir.
+
+### 7.2. Por que isso acontece?
+Fórmula do erro-padrão:
+$$
+EP = \sqrt{\frac{p(1-p)}{n}}
+$$
+
+
+Uma vez que $n$ está no denominador da fórmula, dentro de uma raiz quadrada, $EP$ é inversamente proporcional à raiz quadrada de $n$. Por isso, o aumento da amostra reduz o erro-padrão.
+
+Em vez de atribuir os valores a cada uma das variáveis ($EP$, $p$ e $n$), optei por inseri-los logo na fórmula, dentro da função `sqrt()`.
+
+```{r help_sqrt(), eval=FALSE}
+
+?sqrt() # Miscellaneous Mathematical Functions
+
+```
+
+No caso de $p_{minc}$, o erro-padrão original seria:
+
+```{r erro_padrão-antes}
+
+sqrt(0.4246575 * (1 - 0.4246575) / 365)
+
+```
+
+
+Considerando as suposições enunciadas, o novo erro-padrão seria: 
+
+```{r erro_padrão-depois}
+
+sqrt(0.4246575 * (1 - 0.4246575) / 730)
+
+```
+
+### Referências bibliográficas
+
+ALBRECHT, Nayara F. Macedo de Medeiros; RIBEIRO, Pedro Floriano. Nomeação a cargos públicos no Brasil: um estudo comparado das pastas de Agricultura e Cultura do Executivo Federal (2011-2021). *Revista Brasileira de Ciência Política*, 2025. DOI: https://doi.org/10.1590/0103-3352.2025.44.285564.
+
+GALDINO, Manoel. *Estatística Básica para Ciências Sociais*. Departamento de Ciência Política, USP, 2026. Disponível em:
+<https://mgaldino.github.io/estatistica-basica/>. Acesso em: 15 jul. 2026.
